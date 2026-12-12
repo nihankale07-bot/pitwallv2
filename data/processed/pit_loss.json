@@ -1,0 +1,16 @@
+{
+  "pooled_median": 23.565,
+  "sigma": 0.931,
+  "n_stops_used": 154,
+  "n_stops_dropped": 2,
+  "per_race": {
+    "2024_bahrain": 23.95,
+    "2023_monza": 24.82,
+    "2023_abudhabi": 22.42,
+    "2024_spain": 22.63,
+    "2023_singapore": 25.91,
+    "2024_monaco": 22.16,
+    "2024_brazil": 23.56,
+    "2024_britain": 22.82
+  }
+}
