@@ -14,6 +14,9 @@ MIN_LAPS_PER_DRIVER = 8
 PRIORS_PATH = PROCESSED_DIR / "pace_priors.json"
 
 
+PAIRS = [("MEDIUM", "SOFT"), ("HARD", "MEDIUM"), ("HARD", "SOFT")]
+
+
 def priors_from_races(df: pd.DataFrame, races):
     """Slope and per-compound wear: median of per-race free fits over `races`."""
     fits = [fit_race(df[df["race"] == r]) for r in races]
@@ -27,14 +30,54 @@ def priors_from_races(df: pd.DataFrame, races):
     return slope, wear
 
 
+def offsets_from_races(df: pd.DataFrame, races, min_races: int = 3, min_agree: float = 0.75) -> dict:
+    """Borrowed compound pace offsets from `races`.
+
+    For each pair (A, B), borrows the median gap if at least `min_races`
+    contain the pair and at least `min_agree` agree on sign; otherwise 0.
+    Solves for per-compound offsets (least squares, SOFT=0) from the gaps.
+    """
+    race_offs = []
+    for r in races:
+        fit = fit_race(df[df["race"] == r])
+        off = {fit["ref"]: 0.0}
+        off.update({k.split("_")[1]: v for k, v in fit.items() if k.startswith("offset_")})
+        race_offs.append(off)
+
+    gaps = {}
+    for a, b in PAIRS:
+        vals = [o[a] - o[b] for o in race_offs if a in o and b in o]
+        if len(vals) >= min_races:
+            pos = sum(v > 0 for v in vals)
+            neg = sum(v < 0 for v in vals)
+            if max(pos, neg) / len(vals) >= min_agree:
+                gaps[(a, b)] = float(np.median(vals))
+                continue
+        gaps[(a, b)] = 0.0
+
+    # Least-squares fit of per-compound offsets to the 3 pairwise gaps (SOFT=0)
+    idx = {c: i for i, c in enumerate(COMPOUNDS)}
+    A = np.zeros((len(PAIRS) + 1, len(COMPOUNDS)))
+    b_vec = np.zeros(len(PAIRS) + 1)
+    for row_i, (a, b) in enumerate(PAIRS):
+        A[row_i, idx[a]] = 1.0
+        A[row_i, idx[b]] = -1.0
+        b_vec[row_i] = gaps[(a, b)]
+    A[len(PAIRS), idx["SOFT"]] = 1.0
+    b_vec[len(PAIRS)] = 0.0
+    sol, *_ = np.linalg.lstsq(A, b_vec, rcond=None)
+    return {c: float(sol[idx[c]]) for c in COMPOUNDS}
+
+
 def save_priors(slope, wear, races, path=PRIORS_PATH):
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"slope": slope, "wear": wear, "lam": LAM, "races": list(races)}, f, indent=2)
 
 
 class PaceModel:
-    def __init__(self, slope: float, wear: dict, lam: float = LAM):
+    def __init__(self, slope: float, wear: dict, lam: float = LAM, offset: dict | None = None):
         self.slope, self.wear, self.lam = slope, wear, lam
+        self.offset = offset or {}
         self.drivers = None
         self.comps = None
 
@@ -47,7 +90,8 @@ class PaceModel:
     # ---- internals ----
     def _prior(self, lap, tyre_age, compound):
         w = pd.Series(compound).map(self.wear).to_numpy(float)
-        return self.slope * lap + w * tyre_age
+        o = pd.Series(compound).map(self.offset).to_numpy(float) if self.offset else 0.0
+        return self.slope * lap + w * tyre_age + o
 
     def _parts(self, driver, lap, tyre_age, compound):
         D = np.column_stack([(driver == k).astype(float) for k in self.drivers])

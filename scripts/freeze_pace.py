@@ -32,8 +32,8 @@ if __name__ == "__main__":
     print(f"CHECK Abu Dhabi K=15: MAE = {mae:.3f}  (expected 0.390)  n = {int(ok.sum())} (expected 179)")
 
     # 2) FREEZE: production priors from all usable dry races
-    slope, wear = priors_from_races(df, usable)
-    save_priors(slope, wear, usable)
-    print("\nSaved production priors from", len(usable), "races:")
+    slope, wear = priors_from_races(df, dev)
+    save_priors(slope, wear, dev)
+    print("\nSaved production priors from", len(dev), "races:")
     print("  slope:", round(slope, 4))
     print("  wear :", {c: round(w, 4) for c, w in wear.items()})
