@@ -10,9 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 RACES = {
-    "2024_bahrain": 9472, "2023_monza": 9157, "2023_abudhabi": 9197,
-    "2024_spain": 9539, "2023_singapore": 9165, "2024_monaco": 9523,
-    "2024_brazil": 9636, "2024_britain": 9558,
+    "2023_japan": 9173, "2023_austria": 9118, "2024_imola": 9515
 }
 STOPS_PER_RACE = 5
 
