@@ -367,6 +367,7 @@ def build_replay_file(race: str, plot_png: bool = True) -> Path:
                 "team_name": str(mine["team_name"].iloc[0]),
                 "team_colour": colour,
                 "zero_zero_rows": zeros_by_drv[drv],
+                "last_valid_sample_ms": samples[-1][0] if samples else 0,
                 "interpolated_gaps_ms": gaps,
                 "samples": samples,
             }
