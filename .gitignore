@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+webapp/ui/dist/
+
+# Keep new large data, caches, and backups out of git
+data/raw/
+data/cache/
+data/processed/replay/
+data/processed/strategy_cache/
+*.parquet
+*.v1bak
+*.json.gz
+*.png
