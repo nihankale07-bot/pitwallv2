@@ -27,3 +27,6 @@ Results are reported as they come, including failures, and nothing is changed af
 
 Pit loss for the 5 new races: marks apply to the PRIMARY run, which uses v1's frozen pooled pit loss (no look-ahead).
 The SECONDARY run uses each race's own stops, as v1 was designed, and is reported for comparison only.
+
+Pit loss for the 5 new races: marks apply to the PRIMARY run, which uses v1's frozen pooled pit loss (no look-ahead).
+The SECONDARY run uses each race's own stops, as v1 was designed, and is reported for comparison only.

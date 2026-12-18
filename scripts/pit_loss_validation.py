@@ -2,7 +2,7 @@ import json
 
 from pitwall.clean import PROCESSED_DIR as P
 from pitwall.ingest import load_race_config
-from pitwall.pit_loss import finalize_pit_loss, measure_all
+from pitwall.pitloss import finalize_pit_loss, measure_all
 
 new = [r["label"] for r in load_race_config() if r.get("validation")]
 bak = json.loads((P / "pit_loss.json.v1bak").read_text())
