@@ -58,7 +58,7 @@ for race in races:
                 plan = {pit_lap: (comp, 0)}
             last, replay = simulate(data, ready, model, drv, START, actual, green[race])
             _, ours = simulate(data, ready, model, drv, START, plan, green[race])
-        except (SystemExit, KeyError) as e:
+        except (SystemExit, KeyError, ValueError) as e:
             print(f"skipped {race} {code}: {e}")
             continue
         team_lap = min(actual) if actual else None
