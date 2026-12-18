@@ -112,3 +112,28 @@ src/pitwall/    Data pipeline, replay engine, pace model
 scripts/        Simulators, studies and evaluation
 tests/          Future-data leakage tests
 ```
+## Validation on unseen races (v1, frozen)
+
+After v1 failed some marks on its first hold-outs (Japan 2023, Austria 2023, Imola 2024), I did not tune on them. I picked five new unseen races with a seeded script (2023 Hungary, 2024 Austin, 2025 Austin, 2025 Brazil, 2025 Canada), wrote the pass rules in `HOLDOUT_V2.md` before running anything, and ran v1 unchanged. One rule was revised before any backtest ran (see HOLDOUT_V2.md).
+
+**Next-10-laps prediction error (pooled): v1 0.476 s/lap vs naive 0.631.** Better in all 5 races.
+
+**Pit/stay call vs the team's real call** (marks: same call at least 70% and median pit-lap gap at most 5 laps, at both lap 25 and lap 35):
+
+| Decision lap | Same call | Median gap | Best constant call (hindsight) |
+|---|---|---|---|
+| 25 | 95% | 5.0 laps | 89% |
+| 35 | 89% | 3.5 laps | 82% |
+
+Both marks passed. Per race the picture is mixed: v1 is ahead of the constant baseline in Austin 2024 and 2025 and behind it in Hungary at both laps.
+
+**Caveats**
+- Canada has only 3 usable cases per lap (the simulator has no lap time for lap 67 of 70 for the other 17 drivers), so the decision result rests on four races and about 70 cases per lap, which are correlated.
+- The lap-25 gap is exactly at the threshold (5.0); Hungary (7.0) and Brazil (5.5) are above it individually.
+- Pit loss and the pit-lane track segment are measured from each race's own data, a mild look-ahead on a single number per race.
+- On the first hold-outs v1 failed the lap-25 gap and the lap-35 same-call marks. The new races do not erase that result.
+
+**Ideas tested and rejected on the development races (rules set in advance)**
+- Tyre-wear curvature: 0.7% error gain against 3% required.
+- Traffic: traffic laps only 0.056 s worse than free-air laps.
+- Remaining lap-time error is close to a noise ceiling: walk-forward error is only 12-15% above a hindsight in-sample fit in the cleaner races.
