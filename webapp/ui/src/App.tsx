@@ -105,6 +105,7 @@ export function App() {
         meta={meta}
         myDriverNumber={selectedDriver}
         onBack={() => setScreen('drivers')}
+        onNewRace={() => setScreen('races')}
       />
     )
   }

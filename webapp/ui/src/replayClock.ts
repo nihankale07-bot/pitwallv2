@@ -156,7 +156,8 @@ export function computeLeaderboard(
   replay: ReplayBundle,
   meta: RaceMeta,
   myDriverNumber: number,
-  timeMs: number
+  timeMs: number,
+  driverOverride?: DriverOverrideFn
 ): LeaderboardEntry[] {
   const metaByDrv = new Map<number, DriverMeta>()
   for (const m of meta.drivers) metaByDrv.set(m.driver_number, m)
@@ -177,13 +178,15 @@ export function computeLeaderboard(
   }
 
   const rows: Row[] = []
+  const ov = driverOverride ? driverOverride(timeMs) : null
   for (const d of replay.drivers) {
     const dm = metaByDrv.get(d.driver_number)
     const laps = replay.laps[String(d.driver_number)] ?? []
     const { currentLap, lastCompleted, activeLap } = getDriverLapAtTime(laps, timeMs)
-    const retired = Boolean(dm && !dm.finished && timeMs >= d.last_valid_sample_ms)
+    const isMy = d.driver_number === myDriverNumber
+    const retired = isMy && ov ? false : Boolean(dm && !dm.finished && timeMs >= d.last_valid_sample_ms)
     const refLap = activeLap ?? lastCompleted ?? laps[0] ?? null
-    const stint = refLap?.stint ?? 1
+    const stint = isMy && ov && ov.stint !== null ? ov.stint : (refLap?.stint ?? 1)
 
     rows.push({
       driver_number: d.driver_number,
@@ -192,9 +195,9 @@ export function computeLeaderboard(
       laps_completed: lastCompleted ? lastCompleted.lap : 0,
       last_crossing_ms: lastCompleted?.end_ms ?? 0,
       start_pos: dm?.start_position ?? 99,
-      current_lap: currentLap,
-      compound: refLap?.compound ?? null,
-      tyre_age: refLap?.tyre_age ?? null,
+      current_lap: isMy && ov ? ov.lap : currentLap,
+      compound: isMy && ov ? ov.compound : (refLap?.compound ?? null),
+      tyre_age: isMy && ov ? ov.tyreAge : (refLap?.tyre_age ?? null),
       last_lap_s: lastCompleted?.duration_s ?? null,
       stops: Math.max(0, stint - 1),
       retired,

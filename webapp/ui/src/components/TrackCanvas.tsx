@@ -7,6 +7,7 @@ interface Props {
   frames: CarFrame[]
   status: TrackStatus
   myDriverNumber: number
+  realGhostPos?: { x: number; y: number } | null
 }
 
 interface Transform {
@@ -33,7 +34,7 @@ function toCanvas(x: number, y: number, tf: Transform): [number, number] {
   return [tf.offsetX + (x - tf.minX) * tf.scale, tf.offsetY + (tf.maxY - y) * tf.scale]
 }
 
-export function TrackCanvas({ track, frames, status }: Props) {
+export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const offscreenRef = useRef<HTMLCanvasElement | null>(null)
   const transformRef = useRef<Transform | null>(null)
@@ -162,6 +163,20 @@ export function TrackCanvas({ track, frames, status }: Props) {
       ctx.fillText(car.name_acronym, cx + 6, cy + 3)
     }
 
+    if (realGhostPos) {
+      const [gx, gy] = toCanvas(realGhostPos.x, realGhostPos.y, tf)
+      ctx.beginPath()
+      ctx.arc(gx, gy, 5.5, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)'
+      ctx.lineWidth = 2
+      ctx.setLineDash([3, 2])
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.font = '600 9px "JetBrains Mono", monospace'
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.9)'
+      ctx.fillText('REAL', gx + 8, gy + 3)
+    }
+
     const myCar = frames.find((f) => f.is_my_driver)
     if (myCar) {
       const [mx, my] = toCanvas(myCar.x, myCar.y, tf)
@@ -207,9 +222,9 @@ export function TrackCanvas({ track, frames, status }: Props) {
 
       ctx.font = '700 11px "JetBrains Mono", monospace'
       ctx.fillStyle = '#fbbf24'
-      ctx.fillText(myCar.name_acronym, mx + 12, my + 4)
+      ctx.fillText(myCar.is_pit ? `${myCar.name_acronym} PIT` : myCar.name_acronym, mx + 12, my + 4)
     }
-  }, [frames, status])
+  }, [frames, status, realGhostPos])
 
   return <canvas ref={canvasRef} className="track-canvas" />
 }

@@ -68,14 +68,9 @@ export function DriverPicker({
                   <div className="driver-team">{d.team_name}</div>
                   <div className="driver-pos-row mono">
                     <span>START P{d.start_position ?? '—'}</span>
-                    <span>
-                      {d.finished
-                        ? `FINISH P${d.finish_position ?? '—'}`
-                        : `DNF L${d.retired_lap ?? '?'}`}
-                    </span>
                   </div>
                   {!d.strategy_available && (
-                    <div className="driver-note">Replay only (insufficient clean laps)</div>
+                    <div className="driver-note">Replay only (not enough data for strategy)</div>
                   )}
                 </button>
               )

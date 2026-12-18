@@ -83,3 +83,44 @@ def test_cors_header_present():
     r = client.get("/api/races", headers={"Origin": "http://localhost:5173"})
     assert r.status_code == 200
     assert r.headers.get("access-control-allow-origin") in ("*", "http://localhost:5173")
+
+
+def test_strategy_recommend_and_simulate_2025_austin():
+    import time
+
+    r = client.post("/api/strategy/recommend", json={"race": "2025_austin", "driver": "VER", "lap": 25})
+    assert r.status_code == 200
+    job_id = r.json()["job_id"]
+
+    job = None
+    for _ in range(120):
+        jr = client.get(f"/api/jobs/{job_id}")
+        assert jr.status_code == 200
+        job = jr.json()
+        if job["status"] in ("done", "error"):
+            break
+        time.sleep(0.25)
+    assert job is not None and job["status"] == "done", job
+    res = job["result"]
+    assert len(res["options"]) == 5
+    assert res["options"][0]["id"] == "lap 27 SOFT, sooner if SC/VSC"
+    assert res["real_team_call"]["stops"] == [{"lap": 33, "compound": "SOFT"}]
+
+    # Simulate top option
+    sr = client.post(
+        "/api/strategy/simulate",
+        json={"race": "2025_austin", "driver": "VER", "lap": 25, "option": res["options"][0]["id"]},
+    )
+    assert sr.status_code == 200
+    sim = sr.json()
+    assert sim["last_lap"] == 56
+    assert len(sim["laps"]) == 31
+    assert sim["pit_laps"] == [27]
+    assert sim["winner"] is not None
+    assert len(sim["projected_classification"]) == 20
+
+
+def test_strategy_error_retired_driver():
+    r = client.post("/api/strategy/simulate", json={"race": "2025_austin", "driver": "SAI", "lap": 25, "option": "stay out"})
+    assert r.status_code == 400
+    assert "Strategy not available" in r.json()["detail"]

@@ -132,3 +132,81 @@ export interface LeaderboardEntry {
   retired: boolean
   is_my_driver: boolean
 }
+
+export interface StrategyOption {
+  id: string
+  label: string
+  flexible: boolean
+  pit_lap: number | null
+  compound: string | null
+  average: number
+  no_sc: number
+  with_sc: number
+  bad_case: number
+}
+
+export interface RecommendResult {
+  race: string
+  driver: string
+  driver_number: number
+  decision_lap: number
+  share_with_sc: number
+  elapsed_s: number
+  cached: boolean
+  options: StrategyOption[]
+  stay_out: StrategyOption | null
+  real_team_call: {
+    stops: { lap: number; compound: string }[]
+    label: string
+  }
+}
+
+export interface JobStatus {
+  job_id: string
+  status: 'queued' | 'running' | 'done' | 'error'
+  progress: number
+  error: string | null
+  result: RecommendResult | null
+}
+
+export interface SimLapRow {
+  lap: number
+  duration_s: number
+  compound: string
+  tyre_age: number
+  is_pit: boolean
+  status: TrackStatus
+  start_ms: number
+  end_ms: number
+}
+
+export interface ClassificationRow {
+  position: number
+  driver_number: number
+  name_acronym: string
+  laps_completed: number
+  finish_ms: number
+  gap_s: number | null
+  is_my_driver?: boolean
+}
+
+export interface SimulateResult {
+  race: string
+  driver: string
+  driver_number: number
+  decision_lap: number
+  option: string | null
+  used_early_sc: boolean
+  last_lap: number
+  pit_laps: number[]
+  laps: SimLapRow[]
+  projected_finish_ms: number
+  real_finish_ms: number
+  time_delta_s: number
+  projected_position: number
+  real_position: number
+  place_delta: number
+  winner: string | null
+  projected_classification: ClassificationRow[]
+  real_classification: ClassificationRow[]
+}

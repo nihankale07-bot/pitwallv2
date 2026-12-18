@@ -9,6 +9,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = ROOT / "src"
@@ -19,6 +20,7 @@ from pitwall.clean import PROCESSED_DIR  # noqa: E402
 from pitwall.ingest import load_race_config  # noqa: E402
 from pitwall.pace_model import MIN_LAPS_PER_DRIVER  # noqa: E402
 from pitwall.replay import RaceData, track_status  # noqa: E402
+from webapp.api.strategy import get_job, run_strategy_simulation, start_recommend_job  # noqa: E402
 
 REPLAY_DIR = PROCESSED_DIR / "replay"
 UI_DIST_DIR = ROOT / "webapp" / "ui" / "dist"
@@ -250,6 +252,87 @@ def get_race_replay(race_id: str, request: Request):
             },
         )
     return Response(content=gzip.decompress(gz_bytes), media_type="application/json")
+
+
+class RecommendRequest(BaseModel):
+    race: str
+    driver: str | int
+    lap: int
+
+
+class SimulateRequest(BaseModel):
+    race: str
+    driver: str | int
+    lap: int
+    option: str | None = None
+    plan: dict[str, str] | None = None
+
+
+def _resolve_driver(race_id: str, driver_ref: str | int) -> tuple[int, str, dict]:
+    rep = _load_replay_dict(race_id)
+    for d in rep["drivers"]:
+        if isinstance(driver_ref, int) or str(driver_ref).isdigit():
+            if int(d["driver_number"]) == int(driver_ref):
+                return int(d["driver_number"]), d["name_acronym"], rep
+        if d["name_acronym"].upper() == str(driver_ref).upper():
+            return int(d["driver_number"]), d["name_acronym"], rep
+    raise HTTPException(status_code=404, detail=f"Driver '{driver_ref}' not found in {race_id}")
+
+
+@app.post("/api/strategy/recommend")
+def post_strategy_recommend(req: RecommendRequest):
+    _validate_race(req.race)
+    try:
+        drv, code, rep = _resolve_driver(req.race, req.driver)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+    if req.lap < 15 or req.lap > rep["total_laps"] - 5:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Strategy not available for this driver at this lap (valid range: 15 to {rep['total_laps'] - 5}).",
+        )
+    job_id = start_recommend_job(req.race, code, drv, req.lap)
+    return {"job_id": job_id}
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job_status(job_id: str):
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    return job
+
+
+@app.post("/api/strategy/simulate")
+def post_strategy_simulate(req: SimulateRequest):
+    _validate_race(req.race)
+    try:
+        drv, code, rep = _resolve_driver(req.race, req.driver)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+    if req.lap < 15 or req.lap > rep["total_laps"] - 5:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Strategy not available for this driver at this lap (valid range: 15 to {rep['total_laps'] - 5}).",
+        )
+
+    try:
+        return run_strategy_simulation(
+            race=req.race,
+            code=code,
+            drv=drv,
+            decision_lap=req.lap,
+            option=req.option,
+            plan_input=req.plan,
+            real_result=rep["result"],
+        )
+    except (SystemExit, ValueError, KeyError) as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Strategy not available for this driver at this lap ({e})",
+        ) from e
 
 
 if UI_DIST_DIR.exists():
