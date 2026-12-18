@@ -30,3 +30,5 @@ The SECONDARY run uses each race's own stops, as v1 was designed, and is reporte
 
 Pit loss for the 5 new races: marks apply to the PRIMARY run, which uses v1's frozen pooled pit loss (no look-ahead).
 The SECONDARY run uses each race's own stops, as v1 was designed, and is reported for comparison only.
+
+REVISION (18 Dec 2026, before any validation backtest was run): the pooled pit loss (23.6 s) is about 2 s above the new races' own pit loss (19.6-22.2 s), which would bias the test. So the PRIMARY run, to which the marks apply, is v1 as designed (each race's own pit loss; a stated minor look-ahead). The pooled run is a stress test, reported without marks.
