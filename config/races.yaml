@@ -1,4 +1,4 @@
-races:
+﻿races:
   - {label: 2024_bahrain,   session_key: 9472, year: 2024, expected: dry}
   - {label: 2023_monza,     session_key: 9157, year: 2023, expected: dry, race_laps: 51}
   - {label: 2023_abudhabi,  session_key: 9197, year: 2023, expected: dry}
@@ -10,3 +10,9 @@ races:
   - {label: 2023_japan,   session_key: 9173, year: 2023, expected: dry, holdout: true}
   - {label: 2023_austria, session_key: 9118, year: 2023, expected: dry, holdout: true}
   - {label: 2024_imola,   session_key: 9515, year: 2024, expected: dry, holdout: true}
+  - {label: 2025_austin,   session_key: 9888, year: 2025, expected: dry, holdout: true, validation: true}
+  - {label: 2023_hungary,  session_key: 9133, year: 2023, expected: dry, holdout: true, validation: true}
+  - {label: 2025_brazil,   session_key: 9869, year: 2025, expected: dry, holdout: true, validation: true}
+  - {label: 2024_austin,   session_key: 9617, year: 2024, expected: dry, holdout: true, validation: true}
+  - {label: 2025_canada,   session_key: 9963, year: 2025, expected: dry, holdout: true, validation: true}
+

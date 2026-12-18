@@ -24,3 +24,6 @@ Marks are the original ones, pooled across the 5 new races:
 - Pit/stay same-call rate at least 70%, and median pit-lap gap at most 5, at BOTH lap 25 and lap 35
 - Next-10-laps error below the naive baseline
 Results are reported as they come, including failures, and nothing is changed afterwards.
+
+Pit loss for the 5 new races: marks apply to the PRIMARY run, which uses v1's frozen pooled pit loss (no look-ahead).
+The SECONDARY run uses each race's own stops, as v1 was designed, and is reported for comparison only.
