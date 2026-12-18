@@ -233,10 +233,16 @@ def _build_track_and_pit(
         s_ns, e_ns = row.date_start.value, row.lap_end_time.value
         seg = [(x, y) for t, x, y in pts if s_ns <= t <= e_ns]
         if len(seg) >= 80:
+            # Interpolate exact start/finish position at lap start timestamp
+            t_arr = np.array([t for t, _, _ in pts], dtype=np.int64)
+            x_arr = np.array([x for _, x, _ in pts], dtype=float)
+            y_arr = np.array([y for _, _, y in pts], dtype=float)
+            sf_x = int(round(float(np.interp(s_ns, t_arr, x_arr))))
+            sf_y = int(round(float(np.interp(s_ns, t_arr, y_arr))))
             # Downsample slightly for clean track outline (~250-350 pts)
             step = max(1, len(seg) // 300)
             track_pts = [[x, y] for x, y in seg[::step]]
-            start_finish = [seg[0][0], seg[0][1]]
+            start_finish = [sf_x, sf_y]
             break
 
     if not track_pts:
