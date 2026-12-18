@@ -16,3 +16,11 @@ Marks are the original ones, pooled across the 5 new races:
 - Pit/stay same-call rate at least 70%, and median pit-lap gap at most 5, at BOTH lap 25 and lap 35
 - Next-10-laps error below the naive baseline
 Results are reported as they come, including failures, and nothing is changed afterwards.
+
+## v1 validation on the 5 new races (set 18 Dec 2026, before any new data is processed)
+
+No v2 candidate passed, so v1 stays frozen: no code or parameter changes.
+Marks are the original ones, pooled across the 5 new races:
+- Pit/stay same-call rate at least 70%, and median pit-lap gap at most 5, at BOTH lap 25 and lap 35
+- Next-10-laps error below the naive baseline
+Results are reported as they come, including failures, and nothing is changed afterwards.
