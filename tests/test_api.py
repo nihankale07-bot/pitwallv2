@@ -25,6 +25,7 @@ def test_list_races():
         assert excluded not in ids
     austin = next(x for x in data["races"] if x["id"] == "2025_austin")
     assert austin["has_replay"] is True
+    assert austin["replay_ready"] is True
     assert austin["total_laps"] == 56
 
 

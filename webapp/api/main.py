@@ -131,6 +131,7 @@ def list_races():
                 "sc_count": sc_count,
                 "vsc_count": vsc_count,
                 "has_replay": has_replay,
+                "replay_ready": has_replay,
             }
         )
     return {"races": races}
