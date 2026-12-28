@@ -143,3 +143,28 @@ def test_strategy_error_pit_on_decision_lap():
     sr = client.post("/api/strategy/simulate", json={"race": "2024_bahrain", "driver": "SAI", "lap": 35, "option": "stay out"})
     assert sr.status_code == 400
     assert sr.json()["detail"] == "This driver pits on this lap. Pause on a different lap to get a recommendation."
+
+
+def test_classified_lapped_finishers_monza_and_japan():
+    monza = client.get("/api/races/2023_monza/meta").json()
+    by_acr = {d["name_acronym"]: d for d in monza["drivers"]}
+    for acr in ("BOT", "PIA", "LAW", "SAR", "ZHO", "GAS", "STR"):
+        assert by_acr[acr]["finished"] is True
+        assert by_acr[acr]["strategy_available"] is True
+    assert by_acr["OCO"]["finished"] is False
+    assert by_acr["OCO"]["strategy_available"] is False
+    assert by_acr["TSU"]["finished"] is False
+    assert by_acr["TSU"]["strategy_available"] is False
+    assert sum(1 for d in monza["drivers"] if d["strategy_available"]) == 18
+
+    japan = client.get("/api/races/2023_japan/meta").json()
+    assert sum(1 for d in japan["drivers"] if d["strategy_available"]) == 15
+
+    # retired_lap never exceeds total_laps across all ready races
+    for r in client.get("/api/races").json()["races"]:
+        if not r["replay_ready"]:
+            continue
+        m = client.get(f"/api/races/{r['id']}/meta").json()
+        for d in m["drivers"]:
+            if d["retired_lap"] is not None:
+                assert d["retired_lap"] <= m["total_laps"]

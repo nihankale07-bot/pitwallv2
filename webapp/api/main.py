@@ -2,6 +2,7 @@
 import functools
 import gzip
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -153,7 +154,8 @@ def get_race_meta(race_id: str):
         raise HTTPException(status_code=404, detail=str(e)) from e
 
     result_by_drv = {r["driver_number"]: r for r in rep["result"]}
-    winner_finish_ms = rep["result"][0]["finish_ms"] if rep["result"] else 0
+    total_laps = int(rep["total_laps"])
+    min_classified_laps = math.floor(0.9 * total_laps)
     clean_counts = _ready_clean_counts()
 
     # Starting positions: order at end of lap 1, fallback to result order
@@ -171,11 +173,12 @@ def get_race_meta(race_id: str):
         res = result_by_drv.get(drv)
         drv_laps = rep["laps"].get(str(drv), [])
         laps_completed = res["laps_completed"] if res else 0
-        finish_ms = res["finish_ms"] if res else 0
-        finished = bool(res and finish_ms >= winner_finish_ms)
+        classified = bool(res and laps_completed >= min_classified_laps)
+        finished = classified
         retired_lap = None
         if not finished:
-            retired_lap = max((l["lap"] for l in drv_laps), default=laps_completed)
+            raw_last_lap = max((l["lap"] for l in drv_laps), default=laps_completed)
+            retired_lap = min(total_laps, raw_last_lap)
 
         last_valid_sample_ms = d.get("last_valid_sample_ms")
         if last_valid_sample_ms is None:
