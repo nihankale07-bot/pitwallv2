@@ -477,35 +477,41 @@ def evaluate_gates(race: str) -> dict:
             finisher_max_gap = max(finisher_max_gap, float(gaps_s.max()))
     coverage_ok = finisher_max_gap <= 5.0
 
-    # 2. Clock alignment gate (Check A): 5 sample drivers at laps 2, 20, 40
+    # 2. Clock alignment gate v2: normal laps median <= 60 and p95 <= 250 (no shifts)
     sf = rep["track"]["start_finish"]
     drv_by_num = {int(d["driver_number"]): d for d in rep["drivers"]}
-    fin_list = [r["driver_number"] for r in rep["result"] if r["driver_number"] in drv_by_num]
-    if len(fin_list) >= 5:
-        idxs = [0, 1, len(fin_list) // 3, (2 * len(fin_list)) // 3, len(fin_list) - 1]
-        sample_drvs = [fin_list[i] for i in idxs]
-    else:
-        sample_drvs = fin_list
-
-    dists = []
-    for drv_num in sample_drvs:
-        d = drv_by_num[drv_num]
+    norm_dists = []
+    for drv_num, d in drv_by_num.items():
         samples = np.array(d["samples"], dtype=float)
         if len(samples) == 0:
             continue
         t_arr, x_arr, y_arr = samples[:, 0], samples[:, 1], samples[:, 2]
-        laps_by_num = {l["lap"]: l for l in rep["laps"].get(str(drv_num), [])}
-        for lap_n in (2, 20, 40):
-            l = laps_by_num.get(lap_n)
-            if not l or l["start_ms"] is None:
+        laps = sorted(rep["laps"].get(str(drv_num), []), key=lambda l: l["lap"])
+        for i, l in enumerate(laps):
+            if l["lap"] < 2 or l["start_ms"] is None:
+                continue
+            nxt = laps[i + 1] if i + 1 < len(laps) else None
+            is_out = bool(l["is_pit_out"])
+            is_in = bool(
+                nxt
+                and (
+                    nxt["is_pit_out"]
+                    or (
+                        l["stint"] is not None
+                        and nxt["stint"] is not None
+                        and nxt["stint"] != l["stint"]
+                    )
+                )
+            )
+            if is_out or is_in:
                 continue
             px = float(np.interp(l["start_ms"], t_arr, x_arr))
             py = float(np.interp(l["start_ms"], t_arr, y_arr))
-            dists.append(float(np.hypot(px - sf[0], py - sf[1])))
+            norm_dists.append(float(np.hypot(px - sf[0], py - sf[1])))
 
-    med_dist = float(np.median(dists)) if dists else 9999.0
-    worst_dist = float(np.max(dists)) if dists else 9999.0
-    clock_ok = (med_dist <= 100.0) and (worst_dist <= 200.0)
+    norm_med = float(np.median(norm_dists)) if norm_dists else 9999.0
+    norm_p95 = float(np.percentile(norm_dists, 95)) if norm_dists else 9999.0
+    clock_ok = (norm_med <= 60.0) and (norm_p95 <= 250.0)
 
     # 3. Result gate (Check B): finish time matches laps_clean for every driver
     clean_laps = pd.read_parquet(PROCESSED_DIR / race / "laps_clean.parquet")
@@ -529,11 +535,12 @@ def evaluate_gates(race: str) -> dict:
     gate_res = {
         "race": race,
         "passed": passed,
+        "gate_version": "v2",
         "finisher_max_gap_s": round(finisher_max_gap, 2),
         "zero_zero_rows": total_zeros,
         "coverage_ok": coverage_ok,
-        "clock_median_dist": round(med_dist, 1),
-        "clock_worst_dist": round(worst_dist, 1),
+        "normal_median_dist": round(norm_med, 1),
+        "normal_p95_dist": round(norm_p95, 1),
         "clock_ok": clock_ok,
         "result_mismatches": result_mismatches,
         "result_ok": result_ok,

@@ -137,6 +137,7 @@ export function computeCarFrames(
     }
 
     const dm = metaByDrv.get(d.driver_number)
+    if (d.samples.length === 0) continue
     const retired = Boolean(dm && !dm.finished && timeMs >= d.last_valid_sample_ms)
     const pos = interpolateDriverPos(d, timeMs, replay.sample_hz)
     frames.push({

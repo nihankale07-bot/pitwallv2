@@ -151,4 +151,26 @@ describe('replayClock', () => {
     expect(ver.x).toBe(777)
     expect(ver.y).toBe(888)
   })
+
+  it('draws no car frame for drivers with no position samples', () => {
+    const emptySampleReplay: ReplayBundle = {
+      ...mockReplay,
+      drivers: [
+        ...mockReplay.drivers,
+        {
+          driver_number: 22,
+          name_acronym: 'TSU',
+          full_name: 'Yuki Tsunoda',
+          team_name: 'AlphaTauri',
+          team_colour: '#6692FF',
+          zero_zero_rows: 17540,
+          last_valid_sample_ms: 0,
+          interpolated_gaps_ms: [[0, 900000]],
+          samples: [],
+        },
+      ],
+    }
+    const frames = computeCarFrames(emptySampleReplay, mockMeta, 22, 1000)
+    expect(frames.find((f) => f.driver_number === 22)).toBeUndefined()
+  })
 })
