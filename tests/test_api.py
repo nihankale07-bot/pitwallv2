@@ -124,3 +124,22 @@ def test_strategy_error_retired_driver():
     r = client.post("/api/strategy/simulate", json={"race": "2025_austin", "driver": "SAI", "lap": 25, "option": "stay out"})
     assert r.status_code == 400
     assert "Strategy not available" in r.json()["detail"]
+
+
+def test_strategy_error_pit_on_decision_lap():
+    import time
+
+    r = client.post("/api/strategy/recommend", json={"race": "2024_bahrain", "driver": "SAI", "lap": 35})
+    assert r.status_code == 200
+    job_id = r.json()["job_id"]
+    for _ in range(40):
+        j = client.get(f"/api/jobs/{job_id}").json()
+        if j["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    assert j["status"] == "error"
+    assert j["error"] == "This driver pits on this lap. Pause on a different lap to get a recommendation."
+
+    sr = client.post("/api/strategy/simulate", json={"race": "2024_bahrain", "driver": "SAI", "lap": 35, "option": "stay out"})
+    assert sr.status_code == 400
+    assert sr.json()["detail"] == "This driver pits on this lap. Pause on a different lap to get a recommendation."

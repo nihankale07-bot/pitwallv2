@@ -334,10 +334,9 @@ def post_strategy_simulate(req: SimulateRequest):
             real_result=rep["result"],
         )
     except (SystemExit, ValueError, KeyError) as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Strategy not available for this driver at this lap ({e})",
-        ) from e
+        msg = str(e)
+        detail = msg if "This driver pits on this lap." in msg else f"Strategy not available for this driver at this lap ({msg})"
+        raise HTTPException(status_code=400, detail=detail) from e
 
 
 if UI_DIST_DIR.exists():

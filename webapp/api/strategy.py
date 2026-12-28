@@ -92,6 +92,9 @@ def _run_recommend_job(job_id: str, race: str, code: str, drv: int, lap: int) ->
         done = mine.dropna(subset=["lap_end_time"]).set_index("lap_number")
         if lap < 15 or lap > int(done.index.max()) - 5:
             raise ValueError(f"Decision lap {lap} must be between 15 and {int(done.index.max()) - 5}.")
+        real_plan = actual_stops(mine, lap)
+        if lap in real_plan:
+            raise ValueError("This driver pits on this lap. Pause on a different lap to get a recommendation.")
 
         table, share = monte_carlo.rank(race, code, lap)
         with _JOBS_LOCK:
@@ -121,14 +124,31 @@ def _run_recommend_job(job_id: str, race: str, code: str, drv: int, lap: int) ->
             _JOBS[job_id]["progress"] = 1.0
             _JOBS[job_id]["result"] = result
     except (SystemExit, ValueError, KeyError, Exception) as e:
+        msg = str(e)
         with _JOBS_LOCK:
             _JOBS[job_id]["status"] = "error"
             _JOBS[job_id]["progress"] = 1.0
-            _JOBS[job_id]["error"] = f"Strategy not available for this driver at this lap ({e})"
+            if "This driver pits on this lap." in msg:
+                _JOBS[job_id]["error"] = msg
+            else:
+                _JOBS[job_id]["error"] = f"Strategy not available for this driver at this lap ({msg})"
 
 
 def start_recommend_job(race: str, code: str, drv: int, lap: int) -> str:
     job_id = uuid.uuid4().hex[:12]
+    data = RaceData.load(race)
+    mine = data.laps[data.laps["driver_number"] == drv]
+    if lap in actual_stops(mine, lap):
+        with _JOBS_LOCK:
+            _JOBS[job_id] = {
+                "job_id": job_id,
+                "status": "error",
+                "progress": 1.0,
+                "error": "This driver pits on this lap. Pause on a different lap to get a recommendation.",
+                "result": None,
+            }
+        return job_id
+
     cp = _cache_path(race, code, lap)
     if cp.exists():
         cached_res = json.loads(cp.read_text(encoding="utf-8"))
@@ -181,7 +201,7 @@ def run_strategy_simulation(
     mine = data.laps[data.laps["driver_number"] == drv].sort_values("lap_number")
     real_plan = actual_stops(mine, decision_lap)
     if decision_lap in real_plan:
-        raise ValueError(f"{code} pitted on lap {decision_lap}; choose another decision lap.")
+        raise ValueError("This driver pits on this lap. Pause on a different lap to get a recommendation.")
     if not {c for c, _ in real_plan.values()} <= {"SOFT", "MEDIUM", "HARD"}:
         raise ValueError("Wet tyres are not supported.")
 

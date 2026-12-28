@@ -175,6 +175,7 @@ The compact replay bundles (`data/processed/replay/*.json.gz`) and raw OpenF1 lo
 - **Rivals don't react:** Rivals replay their real telemetry and real finish times; traffic and overtaking are not modelled (your car may appear to pass through slower cars).
 - **Safety cars:** The replay uses the real safety car and VSC timings from the race.
 - **Scope & validation:** 12 dry races only (wet and red-flag races are excluded). The model was validated on unseen races at decision laps **25 and 35** only.
+- **Replay quality gates & clock shifts:** Only races passing all 4 automated gates (finisher max gap <= 5s, clock alignment median <= 100 / max <= 200, zero result mismatches, size <= 6 MB) are marked `replay_ready=true` (`2024_bahrain`, `2024_spain`, `2024_imola`, `2025_austin`, `2024_austin`). No constant per-race clock shifts were applied (`applied_shifts_ms: {}` in `data/processed/replay/clock_shifts.json`), because none of the 7 failing races passed all 4 original gates after applying their race-level median shift.
 
 ### End-to-end smoke test
 
