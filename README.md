@@ -137,3 +137,49 @@ Both marks passed. Per race the picture is mixed: v1 is ahead of the constant ba
 - Tyre-wear curvature: 0.7% error gain against 3% required.
 - Traffic: traffic laps only 0.056 s worse than free-air laps.
 - Remaining lap-time error is close to a noise ceiling: walk-forward error is only 12-15% above a hindsight in-sample fit in the cleaner races.
+
+## Web UI (`webapp/`)
+
+### Start API + UI (PowerShell)
+
+Install backend and frontend dependencies (one-time):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r webapp\requirements.txt
+Set-Location webapp\ui; npm.cmd install; npm.cmd run build; Set-Location ..\..
+```
+
+Start the API and built UI together with one command:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn webapp.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Then open `http://127.0.0.1:8000`. (For Vite dev mode with hot reload: `Start-Process .\.venv\Scripts\python.exe -ArgumentList "-m uvicorn webapp.api.main:app --host 127.0.0.1 --port 8000"; Set-Location webapp\ui; npm.cmd run dev`.)
+
+### Rebuilding replay data from scratch
+
+The compact replay bundles (`data/processed/replay/*.json.gz`) and raw OpenF1 location caches (`data/raw/*/location_cache/`) are gitignored. On a fresh clone, build them for a race or all 12 in-scope races:
+
+```powershell
+.\.venv\Scripts\python.exe webapp\pipeline\fetch_replay.py fetch 2025_austin
+.\.venv\Scripts\python.exe webapp\pipeline\fetch_replay.py build 2025_austin
+
+# Or all 12 in-scope dry races (resumable, ~2.1s/request, ~90 min total):
+.\.venv\Scripts\python.exe webapp\pipeline\fetch_replay.py build-all 2024_bahrain 2023_monza 2023_abudhabi 2024_spain 2023_singapore 2023_japan 2023_austria 2024_imola 2025_austin 2023_hungary 2025_brazil 2024_austin
+```
+
+### What the numbers mean & honest limitations
+
+- **What the numbers mean:** Every strategy result is a **model projection relative to the real strategy** (`time_delta = sim_chosen - sim_real`, `projected_finish = real_finish + time_delta`), not a prediction of what would have happened in reality.
+- **Rivals don't react:** Rivals replay their real telemetry and real finish times; traffic and overtaking are not modelled (your car may appear to pass through slower cars).
+- **Safety cars:** The replay uses the real safety car and VSC timings from the race.
+- **Scope & validation:** 12 dry races only (wet and red-flag races are excluded). The model was validated on unseen races at decision laps **25 and 35** only.
+
+### End-to-end smoke test
+
+With the server running on `http://127.0.0.1:8000`:
+
+```powershell
+Set-Location webapp\ui; npm.cmd run test:e2e
+```

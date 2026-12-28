@@ -440,6 +440,110 @@ def build_replay_file(race: str, plot_png: bool = True) -> Path:
     return out_path
 
 
+def evaluate_gates(race: str) -> dict:
+    """Run all 4 pre-set quality gates on data/processed/replay/<race>.json.gz."""
+    out_dir = PROCESSED_DIR / "replay"
+    gz_path = out_dir / f"{race}.json.gz"
+    if not gz_path.exists():
+        return {"race": race, "passed": False, "reason": "missing replay file"}
+
+    size_mb = gz_path.stat().st_size / (1024 * 1024)
+    size_ok = size_mb <= 6.0
+
+    with gzip.open(gz_path, "rt", encoding="utf-8") as f:
+        rep = json.load(f)
+
+    cdir = _cache_dir(race)
+    data = RaceData.load(race)
+    t0, t_end = _race_window(data)
+    t0_ns, tend_ns = t0.value, t_end.value
+
+    # 1. Coverage gate: max gap <= 5.0s for finishers
+    winner_laps = rep["total_laps"]
+    finishers = {r["driver_number"] for r in rep["result"] if r["laps_completed"] >= winner_laps - 1}
+    finisher_max_gap = 0.0
+    total_zeros = 0
+    for d in rep["drivers"]:
+        drv = int(d["driver_number"])
+        pts, zeros = _load_driver_raw_location(cdir, drv)
+        total_zeros += zeros
+        if drv not in finishers:
+            continue
+        in_race = [p for p in pts if t0_ns <= p[0] <= tend_ns]
+        if len(in_race) < 2:
+            finisher_max_gap = max(finisher_max_gap, (tend_ns - t0_ns) / 1e9)
+        else:
+            gaps_s = np.diff(np.array([p[0] for p in in_race], dtype=np.int64)) / 1e9
+            finisher_max_gap = max(finisher_max_gap, float(gaps_s.max()))
+    coverage_ok = finisher_max_gap <= 5.0
+
+    # 2. Clock alignment gate (Check A): 5 sample drivers at laps 2, 20, 40
+    sf = rep["track"]["start_finish"]
+    drv_by_num = {int(d["driver_number"]): d for d in rep["drivers"]}
+    fin_list = [r["driver_number"] for r in rep["result"] if r["driver_number"] in drv_by_num]
+    if len(fin_list) >= 5:
+        idxs = [0, 1, len(fin_list) // 3, (2 * len(fin_list)) // 3, len(fin_list) - 1]
+        sample_drvs = [fin_list[i] for i in idxs]
+    else:
+        sample_drvs = fin_list
+
+    dists = []
+    for drv_num in sample_drvs:
+        d = drv_by_num[drv_num]
+        samples = np.array(d["samples"], dtype=float)
+        if len(samples) == 0:
+            continue
+        t_arr, x_arr, y_arr = samples[:, 0], samples[:, 1], samples[:, 2]
+        laps_by_num = {l["lap"]: l for l in rep["laps"].get(str(drv_num), [])}
+        for lap_n in (2, 20, 40):
+            l = laps_by_num.get(lap_n)
+            if not l or l["start_ms"] is None:
+                continue
+            px = float(np.interp(l["start_ms"], t_arr, x_arr))
+            py = float(np.interp(l["start_ms"], t_arr, y_arr))
+            dists.append(float(np.hypot(px - sf[0], py - sf[1])))
+
+    med_dist = float(np.median(dists)) if dists else 9999.0
+    worst_dist = float(np.max(dists)) if dists else 9999.0
+    clock_ok = (med_dist <= 100.0) and (worst_dist <= 200.0)
+
+    # 3. Result gate (Check B): finish time matches laps_clean for every driver
+    clean_laps = pd.read_parquet(PROCESSED_DIR / race / "laps_clean.parquet")
+    t0_ts = pd.Timestamp(rep["t0_iso"])
+    clean_last = (
+        clean_laps.dropna(subset=["lap_end_time"])
+        .sort_values(["lap_number", "lap_end_time"])
+        .groupby("driver_number")
+        .tail(1)
+        .set_index("driver_number")
+    )
+    result_mismatches = 0
+    for r in rep["result"]:
+        row = clean_last.loc[r["driver_number"]]
+        clean_ms = int(round((row["lap_end_time"].tz_convert("UTC") - t0_ts).total_seconds() * 1000))
+        if abs(r["finish_ms"] - clean_ms) > 1 or r["laps_completed"] != int(row["lap_number"]):
+            result_mismatches += 1
+    result_ok = result_mismatches == 0
+
+    passed = bool(coverage_ok and clock_ok and result_ok and size_ok)
+    gate_res = {
+        "race": race,
+        "passed": passed,
+        "finisher_max_gap_s": round(finisher_max_gap, 2),
+        "zero_zero_rows": total_zeros,
+        "coverage_ok": coverage_ok,
+        "clock_median_dist": round(med_dist, 1),
+        "clock_worst_dist": round(worst_dist, 1),
+        "clock_ok": clock_ok,
+        "result_mismatches": result_mismatches,
+        "result_ok": result_ok,
+        "size_mb": round(size_mb, 2),
+        "size_ok": size_ok,
+    }
+    (out_dir / f"{race}_gate.json").write_text(json.dumps(gate_res, indent=2), encoding="utf-8")
+    return gate_res
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
@@ -450,5 +554,18 @@ if __name__ == "__main__":
         coverage_report(race_arg)
     elif cmd == "build":
         build_replay_file(race_arg, plot_png=True)
+        g = evaluate_gates(race_arg)
+        print(f"[{race_arg}] gate={g}", flush=True)
+    elif cmd == "gate":
+        g = evaluate_gates(race_arg)
+        print(json.dumps(g, indent=2))
+    elif cmd == "build-all":
+        races = sys.argv[2:]
+        for r in races:
+            print(f"\n>>> Starting {r}", flush=True)
+            fetch_race(r)
+            build_replay_file(r, plot_png=False)
+            g = evaluate_gates(r)
+            print(f"[{r}] gate={g}", flush=True)
     else:
         raise SystemExit(f"Unknown command: {cmd}")

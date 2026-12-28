@@ -121,6 +121,11 @@ def list_races():
         cfg = cfg_by_label.get(race_id, {})
         disp = RACE_DISPLAY.get(race_id, {"circuit": race_id, "country": ""})
         has_replay = (REPLAY_DIR / f"{race_id}.json.gz").exists()
+        gate_path = REPLAY_DIR / f"{race_id}_gate.json"
+        if gate_path.exists():
+            replay_ready = bool(has_replay and json.loads(gate_path.read_text(encoding="utf-8")).get("passed", False))
+        else:
+            replay_ready = has_replay
         total_laps, sc_count, vsc_count = _race_summary_from_data(race_id)
         races.append(
             {
@@ -133,7 +138,7 @@ def list_races():
                 "sc_count": sc_count,
                 "vsc_count": vsc_count,
                 "has_replay": has_replay,
-                "replay_ready": has_replay,
+                "replay_ready": replay_ready,
             }
         )
     return {"races": races}
