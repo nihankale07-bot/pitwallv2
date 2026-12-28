@@ -11,6 +11,7 @@ interface Props {
   simLoading: boolean
   onSelectOption: (id: string) => void
   onRunStrategy: () => void
+  onRunRealStrategy: () => void
   onClose: () => void
 }
 
@@ -25,6 +26,7 @@ export function StrategyPanel({
   simLoading,
   onSelectOption,
   onRunStrategy,
+  onRunRealStrategy,
   onClose,
 }: Props) {
   const allOptions: StrategyOption[] = recommend
@@ -102,6 +104,15 @@ export function StrategyPanel({
             <div className="modal-footer">
               <button type="button" className="btn-ghost" onClick={onClose}>
                 Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={simLoading}
+                onClick={onRunRealStrategy}
+                title="Replays the driver's actual stops after the decision lap (expected 0.0s delta)"
+              >
+                Run the real strategy
               </button>
               <button
                 type="button"

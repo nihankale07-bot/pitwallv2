@@ -64,3 +64,68 @@ def test_sim_trace_matches_simulate_exactly(case_name, race, code, start, spec):
     assert trace["finish_timestamp"] == exp_finish
     assert len(trace["laps"]) == exp_last - start
     assert trace["pit_laps"] == sorted(k for k in plan if start < k <= exp_last)
+
+
+def test_real_strategy_zero_delta_all_austin_drivers():
+    """Invariant 2a: every strategy_available driver in 2025_austin at lap 25
+    gets time_delta_s == 0 and projected_position == real_position with real stops."""
+    from fastapi.testclient import TestClient
+    from webapp.api.main import app
+    from webapp.api.strategy import run_strategy_simulation
+
+    client = TestClient(app)
+    meta = client.get("/api/races/2025_austin/meta").json()
+    eligible = [d for d in meta["drivers"] if d["strategy_available"]]
+    assert len(eligible) == 19  # all except SAI
+
+    checked = 0
+    for d in eligible:
+        sim = run_strategy_simulation(
+            race="2025_austin",
+            code=d["name_acronym"],
+            drv=d["driver_number"],
+            decision_lap=25,
+            option="__REAL__",
+            real_result=meta["result"],
+        )
+        assert sim["time_delta_s"] == 0.0
+        assert sim["projected_finish_ms"] == sim["real_finish_ms"]
+        assert sim["projected_position"] == sim["real_position"]
+        assert sim["place_delta"] == 0
+        checked += 1
+    assert checked == 19
+
+
+def test_earlier_stop_plausible_delta_ver_nor_ham():
+    """Invariant 2b: stopping 5 laps earlier than real stop produces plausible delta."""
+    from fastapi.testclient import TestClient
+    from webapp.api.main import app
+    from webapp.api.strategy import run_strategy_simulation
+
+    client = TestClient(app)
+    meta = client.get("/api/races/2025_austin/meta").json()
+    data = RaceData.load("2025_austin")
+
+    for code in ("VER", "NOR", "HAM"):
+        mine = data.laps[data.laps["name_acronym"] == code].sort_values("lap_number")
+        drv = int(mine["driver_number"].iloc[0])
+        real_stops = actual_stops(mine, 25)
+        assert real_stops, f"Expected stop after lap 25 for {code}"
+        real_pit = min(real_stops)
+        comp, _ = real_stops[real_pit]
+        early_pit = max(26, real_pit - 5)
+
+        sim = run_strategy_simulation(
+            race="2025_austin",
+            code=code,
+            drv=drv,
+            decision_lap=25,
+            plan_input={str(early_pit): comp},
+            real_result=meta["result"],
+        )
+        print(
+            f"[2b] {code}: real_pit={real_pit} {comp}, early_pit={early_pit} {comp} -> "
+            f"time_delta_s={sim['time_delta_s']:+.2f}s, "
+            f"proj_pos=P{sim['projected_position']} vs real_pos=P{sim['real_position']}"
+        )
+        assert -25.0 < sim["time_delta_s"] < 25.0

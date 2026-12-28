@@ -211,12 +211,13 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
     }
   }
 
-  const handleRunStrategy = async () => {
-    if (!selectedOptionId) return
+  const handleRunStrategy = async (optionOverride?: string) => {
+    const opt = optionOverride ?? selectedOptionId
+    if (!opt) return
     setSimLoading(true)
     setRecError(null)
     try {
-      const sim = await simulateStrategy(replay.race, myDriverNumber, pauseLap, selectedOptionId)
+      const sim = await simulateStrategy(replay.race, myDriverNumber, pauseLap, opt)
       const built = buildStrategyOverride(replay, sim)
       setActiveSim(sim)
       setDrawerOpen(false)
@@ -347,11 +348,15 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
 
       {/* Strategy Active Banner */}
       {activeSim && (
-        <div className="strategy-banner">
+        <div
+          className="strategy-banner"
+          title="Projection = real_finish + (sim_chosen - sim_real); lap durations are scaled so total matches projected finish"
+        >
           <span>
             Strategy starts from the end of lap {activeSim.decision_lap} ·{' '}
             <strong>{activeSim.option}</strong>
-            {activeSim.used_early_sc ? ' (pitted earlier under real SC/VSC)' : ''}
+            {activeSim.used_early_sc ? ' (pitted earlier under real SC/VSC)' : ''} ·{' '}
+            Projection (model estimate): {activeSim.time_delta_s >= 0 ? `+${activeSim.time_delta_s.toFixed(1)}s` : `${activeSim.time_delta_s.toFixed(1)}s`}
           </span>
           <button
             type="button"
@@ -520,7 +525,8 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
           selectedOptionId={selectedOptionId}
           simLoading={simLoading}
           onSelectOption={setSelectedOptionId}
-          onRunStrategy={handleRunStrategy}
+          onRunStrategy={() => handleRunStrategy()}
+          onRunRealStrategy={() => handleRunStrategy('__REAL__')}
           onClose={() => setDrawerOpen(false)}
         />
       )}

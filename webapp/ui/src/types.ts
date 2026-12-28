@@ -195,11 +195,14 @@ export interface SimulateResult {
   driver: string
   driver_number: number
   decision_lap: number
+  decision_end_ms: number
   option: string | null
   used_early_sc: boolean
   last_lap: number
   pit_laps: number[]
   laps: SimLapRow[]
+  sim_real_finish_ms: number
+  sim_chosen_finish_ms: number
   projected_finish_ms: number
   real_finish_ms: number
   time_delta_s: number

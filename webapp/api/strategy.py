@@ -178,24 +178,67 @@ def run_strategy_simulation(
     model = fit_at_lap(ready, decision_lap, drv)
     green_loss = load_green_pit_loss(race)
 
+    mine = data.laps[data.laps["driver_number"] == drv].sort_values("lap_number")
+    real_plan = actual_stops(mine, decision_lap)
+    if decision_lap in real_plan:
+        raise ValueError(f"{code} pitted on lap {decision_lap}; choose another decision lap.")
+    if not {c for c, _ in real_plan.values()} <= {"SOFT", "MEDIUM", "HARD"}:
+        raise ValueError("Wet tyres are not supported.")
+
     used_early_sc = False
-    if option is not None:
+    if option == "__REAL__":
+        plan = real_plan
+        option_label = "Real team strategy"
+    elif option is not None:
         plan, resolved_lap, comp, used_early_sc = plan_from_option(data, decision_lap, option)
+        option_label = option
     elif plan_input is not None:
         plan = {int(k): (str(v).upper(), 0) for k, v in plan_input.items()}
+        option_label = None
     else:
         plan = {}
+        option_label = None
 
-    trace = simulate_trace(data, ready, model, drv, decision_lap, plan, green_loss)
+    sim_real = simulate_trace(data, ready, model, drv, decision_lap, real_plan, green_loss)
+    sim_chosen = simulate_trace(data, ready, model, drv, decision_lap, plan, green_loss)
 
-    mine = data.laps[data.laps["driver_number"] == drv].sort_values("lap_number")
+    delta_td = sim_chosen["finish_timestamp"] - sim_real["finish_timestamp"]
+    time_delta_s = delta_td.total_seconds()
+
     done = mine.dropna(subset=["lap_end_time"]).set_index("lap_number")
-    last_lap = trace["last_lap"]
+    last_lap = sim_chosen["last_lap"]
+    decision_ts = done.loc[decision_lap, "lap_end_time"]
     real_finish_ts = done.loc[last_lap, "lap_end_time"]
+    projected_finish_ts = real_finish_ts + delta_td
+
     t0 = data.laps["date_start"].dropna().min()
+    decision_end_ms = int(round((decision_ts.value - t0.value) / 1e6))
     real_finish_ms = int(round((real_finish_ts.value - t0.value) / 1e6))
+    projected_finish_ms = int(round((projected_finish_ts.value - t0.value) / 1e6))
+
+    # Scale sim_chosen's lap durations so total matches projected_finish_ms - decision_end_ms
+    raw_total_s = sum(l["duration_s"] for l in sim_chosen["laps"])
+    proj_total_s = (projected_finish_ts - decision_ts).total_seconds()
+    scale = (proj_total_s / raw_total_s) if raw_total_s > 0 else 1.0
+    scaled_laps = []
+    cur_t = decision_ts
+    for l in sim_chosen["laps"]:
+        dur_s = l["duration_s"] * scale
+        nxt_t = cur_t + pd.Timedelta(seconds=dur_s)
+        scaled_laps.append(
+            {
+                **l,
+                "duration_s": float(dur_s),
+                "start_ms": int(round((cur_t.value - t0.value) / 1e6)),
+                "end_ms": int(round((nxt_t.value - t0.value) / 1e6)),
+            }
+        )
+        cur_t = nxt_t
+    if scaled_laps:
+        scaled_laps[-1]["end_ms"] = projected_finish_ms
+
     real_pos = position(data.laps, drv, last_lap, real_finish_ts)
-    proj_pos = position(data.laps, drv, last_lap, trace["finish_timestamp"])
+    proj_pos = position(data.laps, drv, last_lap, projected_finish_ts)
 
     # Projected classification vs real classification
     projected_classification = []
@@ -208,7 +251,7 @@ def run_strategy_simulation(
                         "driver_number": drv,
                         "name_acronym": code,
                         "laps_completed": last_lap,
-                        "finish_ms": trace["finish_ms"],
+                        "finish_ms": projected_finish_ms,
                         "is_my_driver": True,
                     }
                 )
@@ -244,14 +287,17 @@ def run_strategy_simulation(
         "driver": code,
         "driver_number": drv,
         "decision_lap": decision_lap,
-        "option": option,
+        "decision_end_ms": decision_end_ms,
+        "option": option_label,
         "used_early_sc": used_early_sc,
         "last_lap": last_lap,
-        "pit_laps": trace["pit_laps"],
-        "laps": trace["laps"],
-        "projected_finish_ms": trace["finish_ms"],
+        "pit_laps": sim_chosen["pit_laps"],
+        "laps": scaled_laps,
+        "sim_real_finish_ms": sim_real["finish_ms"],
+        "sim_chosen_finish_ms": sim_chosen["finish_ms"],
+        "projected_finish_ms": projected_finish_ms,
         "real_finish_ms": real_finish_ms,
-        "time_delta_s": round((trace["finish_ms"] - real_finish_ms) / 1000.0, 2),
+        "time_delta_s": round(time_delta_s, 2),
         "projected_position": proj_pos,
         "real_position": real_pos,
         "place_delta": real_pos - proj_pos,

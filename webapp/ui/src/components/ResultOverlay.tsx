@@ -24,7 +24,12 @@ export function ResultOverlay({ sim, onTryAnother, onNewRace, onClose }: Props) 
       <div className="modal-card result-modal">
         <div className="modal-header">
           <div>
-            <div className="brand-sub">STRATEGY PROJECTION · {sim.race.toUpperCase()}</div>
+            <div
+              className="brand-sub"
+              title="Projection = real_finish + (sim_chosen - sim_real); lap durations are scaled to match"
+            >
+              PROJECTION (MODEL ESTIMATE) · {sim.race.toUpperCase()}
+            </div>
             <h2>
               {sim.driver}: Projected P{sim.projected_position} vs Real P{sim.real_position}
             </h2>
@@ -43,9 +48,15 @@ export function ResultOverlay({ sim, onTryAnother, onNewRace, onClose }: Props) 
             <span className="mono muted">PLACE DELTA</span>
             <strong>{placeSign}</strong>
           </div>
-          <div className="delta-box">
+          <div
+            className="delta-box"
+            title="Projection = real_finish + (sim_chosen - sim_real); lap durations are scaled to match"
+          >
             <span className="mono muted">TIME DELTA VS REAL</span>
             <strong>{sim.time_delta_s >= 0 ? `+${sim.time_delta_s.toFixed(1)}s` : `${sim.time_delta_s.toFixed(1)}s`}</strong>
+            <span className="muted" style={{ fontSize: '0.68rem' }}>
+              estimated by the model relative to what the team actually did
+            </span>
           </div>
           <div className="delta-box">
             <span className="mono muted">PROJECTED WINNER</span>
