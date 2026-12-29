@@ -1,6 +1,4 @@
-import { Suspense, lazy } from 'react'
-
-const HeroCar3D = lazy(() => import('./HeroCar3D'))
+import { HomeHeroCar } from './HomeHeroCar'
 
 interface Props {
   onEnter: () => void
@@ -9,12 +7,19 @@ interface Props {
 export function HomeScreen({ onEnter }: Props) {
   return (
     <div className="home-screen">
+      {/* Subtle architectural background layers */}
+      <div className="home-bg-spotlight" aria-hidden="true" />
+      <div className="home-bg-diagonal" aria-hidden="true" />
+      <div className="home-bg-speedlines" aria-hidden="true" />
+      <div className="home-ghost-word" aria-hidden="true">PITWALL</div>
+
       <div className="home-left">
         <div className="home-stripe" aria-hidden="true" />
-        <div className="brand-sub">REPLAY-FIRST RACE STRATEGY SIMULATOR</div>
+        <div className="brand-sub home-subtitle">REPLAY-FIRST RACE STRATEGY SIMULATOR</div>
         <h1 className="home-title">
-          PIT<span className="home-title-white">WALL</span>
+          <span className="home-title-text">PITWALL</span>
         </h1>
+        <div className="home-title-bar" aria-hidden="true" />
         <p className="home-tagline">
           Replay a real race. Pause. Ask PITWALL what to do.
         </p>
@@ -26,9 +31,7 @@ export function HomeScreen({ onEnter }: Props) {
       </div>
 
       <div className="home-right">
-        <Suspense fallback={<div className="hero-car-loading mono">Loading 3D car…</div>}>
-          <HeroCar3D />
-        </Suspense>
+        <HomeHeroCar />
       </div>
     </div>
   )

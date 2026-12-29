@@ -16,11 +16,11 @@ async function main() {
     }
     await page.click('button:has-text("Select a Grand Prix")')
 
-    // 1. Race picker: 3D car must be unmounted, only 10 ready races shown
+    // 1. Race picker: Home hero car must be unmounted, only 10 ready races shown
     await page.waitForSelector('.race-card.ready')
-    const heroCarCount = await page.locator('.hero-car-stage').count()
+    const heroCarCount = await page.locator('.home-car-stage').count()
     if (heroCarCount !== 0) {
-      throw new Error(`Expected HeroCar3D to unmount after leaving Home, found ${heroCarCount}`)
+      throw new Error(`Expected HomeHeroCar to unmount after leaving Home, found ${heroCarCount}`)
     }
     const cardCount = await page.locator('.race-card').count()
     if (cardCount !== 10) {

@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 node_modules/
 webapp/ui/dist/
+webapp/ui/originals/
 
 # Keep new large data, caches, and backups out of git
 data/raw/
