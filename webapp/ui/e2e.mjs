@@ -7,9 +7,17 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 
   try {
-    // 1. Pick race (2025_austin)
+    // 1. Race picker: only 10 ready races shown, no disabled cards, footer present
     await page.goto(API_URL, { waitUntil: 'networkidle' })
     await page.waitForSelector('.race-card.ready')
+    const cardCount = await page.locator('.race-card').count()
+    if (cardCount !== 10) {
+      throw new Error(`Expected 10 replay-ready race cards, got ${cardCount}`)
+    }
+    const footerText = await page.locator('.site-footer').innerText()
+    if (!footerText.includes('Unofficial fan project')) {
+      throw new Error('Missing footer disclaimer')
+    }
     const austinCard = page.locator('.race-card.ready', { hasText: '2025' }).first()
     await austinCard.click()
 
@@ -49,7 +57,7 @@ async function main() {
       throw new Error(`Expected +0.0s delta for real strategy, got: ${realDeltaText}`)
     }
 
-    console.log('Playwright E2E smoke test PASSED (strategy + real-strategy delta 0.0s)')
+    console.log('Playwright E2E smoke test PASSED (10 races, footer, strategy + real-strategy delta 0.0s)')
   } finally {
     await browser.close()
   }

@@ -11,9 +11,17 @@ import {
 } from '../replayClock'
 import { buildStrategyOverride } from '../strategyAnim'
 import type { RaceMeta, RecommendResult, ReplayBundle, SimulateResult } from '../types'
+import {
+  getWinnerInfo,
+  shouldResetCelebrationTrigger,
+  shouldTriggerWinnerCelebration,
+} from '../winnerTrigger'
+import { RaceResultOverlay } from './RaceResultOverlay'
 import { ResultOverlay } from './ResultOverlay'
+import { SiteFooter } from './SiteFooter'
 import { StrategyPanel } from './StrategyPanel'
 import { TrackCanvas } from './TrackCanvas'
+import { WinnerCelebration } from './WinnerCelebration'
 
 interface Props {
   replay: ReplayBundle
@@ -54,15 +62,24 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
   const [activeSim, setActiveSim] = useState<SimulateResult | null>(null)
   const [showRealGhost, setShowRealGhost] = useState(true)
   const [showResultOverlay, setShowResultOverlay] = useState(false)
+  const [celebrating, setCelebrating] = useState(false)
+
+  const winnerInfo = useMemo(
+    () => getWinnerInfo(replay, meta, myDriverNumber, activeSim),
+    [replay, meta, myDriverNumber, activeSim]
+  )
 
   const playingRef = useRef(playing)
   const speedRef = useRef(speed)
   const timeRef = useRef(timeMs)
   const activeSimRef = useRef(activeSim)
+  const winnerInfoRef = useRef(winnerInfo)
+  const celebrationFiredRef = useRef(false)
   playingRef.current = playing
   speedRef.current = speed
   timeRef.current = timeMs
   activeSimRef.current = activeSim
+  winnerInfoRef.current = winnerInfo
 
   // 60fps animation loop + frame time sampler
   useEffect(() => {
@@ -83,17 +100,32 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
       }
 
       if (playingRef.current) {
+        const prev = timeRef.current
         const next = Math.min(
           replay.duration_ms,
-          timeRef.current + Math.min(dt, 100) * speedRef.current
+          prev + Math.min(dt, 100) * speedRef.current
         )
         timeRef.current = next
         setTimeMs(next)
+
+        const wi = winnerInfoRef.current
+        if (wi) {
+          if (
+            shouldTriggerWinnerCelebration({
+              prevTimeMs: prev,
+              nextTimeMs: next,
+              winnerFinishMs: wi.winnerFinishMs,
+              playing: true,
+              alreadyTriggered: celebrationFiredRef.current,
+            })
+          ) {
+            celebrationFiredRef.current = true
+            setCelebrating(true)
+          }
+        }
+
         if (next >= replay.duration_ms) {
           setPlaying(false)
-          if (activeSimRef.current) {
-            setShowResultOverlay(true)
-          }
         }
       }
       rafId = requestAnimationFrame(tick)
@@ -123,6 +155,7 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
   // Keyboard shortcuts: Space (play/pause), ArrowLeft/ArrowRight (-/+ 1 lap)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (celebrating) return
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       if (e.code === 'Space') {
         e.preventDefault()
@@ -222,6 +255,8 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
       setActiveSim(sim)
       setDrawerOpen(false)
       setShowResultOverlay(false)
+      setCelebrating(false)
+      celebrationFiredRef.current = false
       setTimeMs(built.decisionEndMs)
       setPlaying(true)
     } catch (e) {
@@ -234,9 +269,27 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
   const handleTryAnother = () => {
     if (!activeSim || !strategyAnim) return
     setShowResultOverlay(false)
+    setCelebrating(false)
+    celebrationFiredRef.current = false
     setPlaying(false)
     setTimeMs(strategyAnim.decisionEndMs)
     setDrawerOpen(true)
+  }
+
+  const handleCelebrationDone = () => {
+    setCelebrating(false)
+    setPlaying(false)
+    setShowResultOverlay(true)
+  }
+
+  const handleReplayFinish = () => {
+    setShowResultOverlay(false)
+    setCelebrating(false)
+    celebrationFiredRef.current = false
+    const wi = winnerInfoRef.current
+    const startMs = wi ? Math.max(0, wi.winnerFinishMs - 10000) : Math.max(0, replay.duration_ms - 10000)
+    setTimeMs(startMs)
+    setPlaying(true)
   }
 
   // Scrubber lap ticks (every 5 laps)
@@ -256,6 +309,7 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
 
   return (
     <div className="replay-layout">
+      <div className="f1-top-stripe" />
       {/* Top Bar */}
       <header className="replay-topbar">
         <div className="topbar-left">
@@ -386,6 +440,7 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
             status={status}
             myDriverNumber={myDriverNumber}
             realGhostPos={realGhostPos}
+            celebratingWinnerDriverNumber={celebrating && winnerInfo ? winnerInfo.winnerDriverNumber : null}
           />
           <div className="canvas-legend mono">
             <span>Space: Play/Pause</span>
@@ -507,12 +562,25 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
             max={replay.duration_ms}
             step={500}
             value={timeMs}
-            onChange={(e) => setTimeMs(Number(e.target.value))}
+            onChange={(e) => {
+              const nextMs = Number(e.target.value)
+              setTimeMs(nextMs)
+              if (winnerInfo && shouldResetCelebrationTrigger(nextMs, winnerInfo.winnerFinishMs)) {
+                celebrationFiredRef.current = false
+                setCelebrating(false)
+              }
+            }}
             className="scrubber-input"
             aria-label="Race timeline"
           />
         </div>
       </footer>
+
+      <SiteFooter />
+
+      {celebrating && winnerInfo && (
+        <WinnerCelebration winner={winnerInfo} onDone={handleCelebrationDone} />
+      )}
 
       {drawerOpen && (
         <StrategyPanel
@@ -535,6 +603,17 @@ export function ReplayView({ replay, meta, myDriverNumber, onBack, onNewRace }: 
         <ResultOverlay
           sim={activeSim}
           onTryAnother={handleTryAnother}
+          onNewRace={onNewRace}
+          onClose={() => setShowResultOverlay(false)}
+        />
+      )}
+
+      {showResultOverlay && !activeSim && (
+        <RaceResultOverlay
+          replay={replay}
+          meta={meta}
+          myDriverNumber={myDriverNumber}
+          onReplayFinish={handleReplayFinish}
           onNewRace={onNewRace}
           onClose={() => setShowResultOverlay(false)}
         />

@@ -3,6 +3,7 @@ import { getRaceMeta, getRaceReplay, listRaces } from './api'
 import { DriverPicker } from './components/DriverPicker'
 import { RacePicker } from './components/RacePicker'
 import { ReplayView } from './components/ReplayView'
+import { SiteFooter } from './components/SiteFooter'
 import type { RaceMeta, RaceSummary, ReplayBundle } from './types'
 
 type Screen = 'races' | 'drivers' | 'replay'
@@ -67,34 +68,44 @@ export function App() {
 
   if (screen === 'races') {
     return (
-      <RacePicker
-        races={races}
-        loading={racesLoading}
-        error={racesError}
-        onSelect={handleSelectRace}
-      />
+      <div className="app-shell">
+        <div className="f1-top-stripe" />
+        <main className="app-main">
+          <RacePicker
+            races={races}
+            loading={racesLoading}
+            error={racesError}
+            onSelect={handleSelectRace}
+          />
+        </main>
+        <SiteFooter />
+      </div>
     )
   }
 
   if (screen === 'drivers') {
     return (
-      <>
-        {replayLoading && (
-          <div className="loading-overlay">Loading race telemetry (~1.5 MB)…</div>
-        )}
-        {replayError && (
-          <div className="status-banner error">Failed to load replay: {replayError}</div>
-        )}
-        <DriverPicker
-          meta={meta}
-          loading={metaLoading}
-          error={metaError}
-          selectedDriver={selectedDriver}
-          onSelectDriver={setSelectedDriver}
-          onStartReplay={handleStartReplay}
-          onBack={() => setScreen('races')}
-        />
-      </>
+      <div className="app-shell">
+        <div className="f1-top-stripe" />
+        <main className="app-main">
+          {replayLoading && (
+            <div className="loading-overlay">Loading race telemetry (~1.5 MB)…</div>
+          )}
+          {replayError && (
+            <div className="status-banner error">Failed to load replay: {replayError}</div>
+          )}
+          <DriverPicker
+            meta={meta}
+            loading={metaLoading}
+            error={metaError}
+            selectedDriver={selectedDriver}
+            onSelectDriver={setSelectedDriver}
+            onStartReplay={handleStartReplay}
+            onBack={() => setScreen('races')}
+          />
+        </main>
+        <SiteFooter />
+      </div>
     )
   }
 

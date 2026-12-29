@@ -174,7 +174,7 @@ The compact replay bundles (`data/processed/replay/*.json.gz`) and raw OpenF1 lo
 - **What the numbers mean:** Every strategy result is a **model projection relative to the real strategy** (`time_delta = sim_chosen - sim_real`, `projected_finish = real_finish + time_delta`), not a prediction of what would have happened in reality.
 - **Rivals don't react:** Rivals replay their real telemetry and real finish times; traffic and overtaking are not modelled (your car may appear to pass through slower cars).
 - **Safety cars:** The replay uses the real safety car and VSC timings from the race.
-- **Scope & validation:** 12 dry races only (wet and red-flag races are excluded). The model was validated on unseen races at decision laps **25 and 35** only.
+- **Scope & validation:** The race picker shows the **10 replay-ready dry races** (wet, red-flag, and gate-failing races are excluded from the UI). The model was validated on unseen races at decision laps **25 and 35** only.
 - **Replay quality gates & clock shifts:**
   - **Original gate (strict, worst-of-15-laps):** required median <= 100 and worst <= 200 across a 15-lap sample including pit-in/out laps; 5 races passed (`2024_bahrain`, `2024_spain`, `2024_imola`, `2025_austin`, `2024_austin`).
   - **Gate v2 (current rule, defined after seeing diagnostics):** on normal (non-pit-in/out) laps, requires `median <= 60` and `p95 <= 250` track units, alongside coverage (`finisher max gap <= 5s`), zero result mismatches, and size (`<= 6 MB`). **10 of 12 races pass** (`2023_singapore` and `2023_hungary` fail `normal median <= 60` and remain `replay_ready=false`). No constant per-race clock shifts were applied (`applied_shifts_ms: {}` in `data/processed/replay/clock_shifts.json`).

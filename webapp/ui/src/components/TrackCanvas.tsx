@@ -8,6 +8,7 @@ interface Props {
   status: TrackStatus
   myDriverNumber: number
   realGhostPos?: { x: number; y: number } | null
+  celebratingWinnerDriverNumber?: number | null
 }
 
 interface Transform {
@@ -34,11 +35,18 @@ function toCanvas(x: number, y: number, tf: Transform): [number, number] {
   return [tf.offsetX + (x - tf.minX) * tf.scale, tf.offsetY + (tf.maxY - y) * tf.scale]
 }
 
-export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
+export function TrackCanvas({
+  track,
+  frames,
+  status,
+  realGhostPos,
+  celebratingWinnerDriverNumber,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const offscreenRef = useRef<HTMLCanvasElement | null>(null)
   const transformRef = useRef<Transform | null>(null)
   const trailRef = useRef<[number, number][]>([])
+  const winTrailRef = useRef<[number, number][]>([])
   const sizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
 
   // Rebuild static track layer on resize or track change
@@ -137,6 +145,12 @@ export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
+    // Dim track during winner celebration
+    if (celebratingWinnerDriverNumber != null) {
+      ctx.fillStyle = 'rgba(8, 9, 13, 0.58)'
+      ctx.fillRect(0, 0, w, h)
+    }
+
     // VSC / SC track tint
     if (status === 'VSC' || status === 'SC') {
       ctx.fillStyle = status === 'SC' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(234, 179, 8, 0.09)'
@@ -159,7 +173,7 @@ export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
       ctx.stroke()
 
       ctx.font = '600 9px "JetBrains Mono", monospace'
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)'
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)'
       ctx.fillText(car.name_acronym, cx + 6, cy + 3)
     }
 
@@ -167,14 +181,55 @@ export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
       const [gx, gy] = toCanvas(realGhostPos.x, realGhostPos.y, tf)
       ctx.beginPath()
       ctx.arc(gx, gy, 5.5, 0, Math.PI * 2)
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)'
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.9)'
       ctx.lineWidth = 2
       ctx.setLineDash([3, 2])
       ctx.stroke()
       ctx.setLineDash([])
       ctx.font = '600 9px "JetBrains Mono", monospace'
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.9)'
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.9)'
       ctx.fillText('REAL', gx + 8, gy + 3)
+    }
+
+    // Victory lap glow & enlarged dot for celebrating winner
+    if (celebratingWinnerDriverNumber != null) {
+      const winCar = frames.find((f) => f.driver_number === celebratingWinnerDriverNumber)
+      if (winCar) {
+        const [wx, wy] = toCanvas(winCar.x, winCar.y, tf)
+        const wt = winTrailRef.current
+        const lastW = wt[wt.length - 1]
+        if (!lastW || Math.hypot(wx - lastW[0], wy - lastW[1]) > 1.5) {
+          wt.push([wx, wy])
+          if (wt.length > 36) wt.shift()
+        }
+        if (wt.length > 1) {
+          ctx.beginPath()
+          wt.forEach(([tx, ty], i) => {
+            if (i === 0) ctx.moveTo(tx, ty)
+            else ctx.lineTo(tx, ty)
+          })
+          ctx.strokeStyle = winCar.team_colour
+          ctx.globalAlpha = 0.65
+          ctx.lineWidth = 5
+          ctx.stroke()
+          ctx.globalAlpha = 1
+        }
+        ctx.beginPath()
+        ctx.arc(wx, wy, 22, 0, Math.PI * 2)
+        ctx.fillStyle = winCar.team_colour
+        ctx.globalAlpha = 0.3
+        ctx.fill()
+        ctx.globalAlpha = 1
+        ctx.beginPath()
+        ctx.arc(wx, wy, 10, 0, Math.PI * 2)
+        ctx.fillStyle = winCar.team_colour
+        ctx.fill()
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = 2.5
+        ctx.stroke()
+      }
+    } else {
+      winTrailRef.current.length = 0
     }
 
     const myCar = frames.find((f) => f.is_my_driver)
@@ -197,19 +252,25 @@ export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
             if (i === 0) ctx.moveTo(tx, ty)
             else ctx.lineTo(tx, ty)
           })
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)'
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
           ctx.lineWidth = 2.5
           ctx.stroke()
         }
       }
 
-      // Halo + larger dot for my driver (accessible even without colour)
+      // White halo with dark outline (stands out against red cars e.g. Ferrari)
       ctx.beginPath()
-      ctx.arc(mx, my, 12, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)'
+      ctx.arc(mx, my, 13.5, 0, Math.PI * 2)
+      ctx.strokeStyle = '#0b0c10'
+      ctx.lineWidth = 4
+      ctx.stroke()
+
+      ctx.beginPath()
+      ctx.arc(mx, my, 13.5, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
       ctx.fill()
-      ctx.strokeStyle = '#fbbf24'
-      ctx.lineWidth = 2
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 2.2
       ctx.stroke()
 
       ctx.beginPath()
@@ -221,10 +282,12 @@ export function TrackCanvas({ track, frames, status, realGhostPos }: Props) {
       ctx.stroke()
 
       ctx.font = '700 11px "JetBrains Mono", monospace'
-      ctx.fillStyle = '#fbbf24'
-      ctx.fillText(myCar.is_pit ? `${myCar.name_acronym} PIT` : myCar.name_acronym, mx + 12, my + 4)
+      ctx.fillStyle = '#0b0c10'
+      ctx.fillText(myCar.is_pit ? `${myCar.name_acronym} PIT` : myCar.name_acronym, mx + 16, my + 5)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(myCar.is_pit ? `${myCar.name_acronym} PIT` : myCar.name_acronym, mx + 15, my + 4)
     }
-  }, [frames, status, realGhostPos])
+  }, [frames, status, realGhostPos, celebratingWinnerDriverNumber])
 
   return <canvas ref={canvasRef} className="track-canvas" />
 }
