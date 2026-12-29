@@ -186,3 +186,11 @@ With the server running on `http://127.0.0.1:8000`:
 ```powershell
 Set-Location webapp\ui; npm.cmd run test:e2e
 ```
+
+### Credits
+
+- **Background music (optional, user-supplied):** Place a royalty-free track (under 3 MB) at `webapp/ui/public/audio/theme.mp3`. If the file is missing, sound controls are hidden automatically.
+  - Track title: _[fill in]_
+  - Author: _[fill in]_
+  - Source: _[fill in]_
+  - Licence: _[fill in]_

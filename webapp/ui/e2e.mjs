@@ -7,16 +7,24 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 
   try {
-    // 1. Race picker: only 10 ready races shown, no disabled cards, footer present
+    // 0. Home screen -> footer present -> Select a Grand Prix
     await page.goto(API_URL, { waitUntil: 'networkidle' })
+    await page.waitForSelector('.home-screen')
+    const homeFooter = await page.locator('.site-footer').innerText()
+    if (!homeFooter.includes('Unofficial fan project')) {
+      throw new Error('Missing footer disclaimer on Home')
+    }
+    await page.click('button:has-text("Select a Grand Prix")')
+
+    // 1. Race picker: 3D car must be unmounted, only 10 ready races shown
     await page.waitForSelector('.race-card.ready')
+    const heroCarCount = await page.locator('.hero-car-stage').count()
+    if (heroCarCount !== 0) {
+      throw new Error(`Expected HeroCar3D to unmount after leaving Home, found ${heroCarCount}`)
+    }
     const cardCount = await page.locator('.race-card').count()
     if (cardCount !== 10) {
       throw new Error(`Expected 10 replay-ready race cards, got ${cardCount}`)
-    }
-    const footerText = await page.locator('.site-footer').innerText()
-    if (!footerText.includes('Unofficial fan project')) {
-      throw new Error('Missing footer disclaimer')
     }
     const austinCard = page.locator('.race-card.ready', { hasText: '2025' }).first()
     await austinCard.click()
@@ -57,7 +65,7 @@ async function main() {
       throw new Error(`Expected +0.0s delta for real strategy, got: ${realDeltaText}`)
     }
 
-    console.log('Playwright E2E smoke test PASSED (10 races, footer, strategy + real-strategy delta 0.0s)')
+    console.log('Playwright E2E smoke test PASSED (Home -> 3D unmounted -> 10 races -> strategy -> real-strategy 0.0s)')
   } finally {
     await browser.close()
   }

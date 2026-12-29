@@ -5,13 +5,19 @@ interface Props {
   loading: boolean
   error: string | null
   onSelect: (raceId: string) => void
+  onBackHome: () => void
 }
 
-export function RacePicker({ races, loading, error, onSelect }: Props) {
+export function RacePicker({ races, loading, error, onSelect, onBackHome }: Props) {
   const readyRaces = races.filter((r) => r.replay_ready)
 
   return (
     <div className="screen-container">
+      <div className="top-nav">
+        <button type="button" className="btn-ghost" onClick={onBackHome}>
+          ← Home
+        </button>
+      </div>
       <header className="hero-header">
         <div className="brand-row">
           <span className="brand-tag">PITWALL</span>
